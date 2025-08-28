@@ -1,8 +1,9 @@
 import { useState } from "react";
-import UserList from "./UserList";
+import { useNavigate } from "react-router-dom";
 
 export default function RegisterPage() {
-  // 1- Estados para controlar inputs
+  const navigate = useNavigate();
+
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,6 +34,7 @@ export default function RegisterPage() {
       });
       const data = await response.json();
       setMessage(data.message);
+      navigate("/login");
     } catch (error) {
       setMessage("Error al conectar con servidor");
       console.error(error);
@@ -97,8 +99,6 @@ export default function RegisterPage() {
         </div>
       </form>
       {message && <p className="mt-4 p-2 text-center text-lg">{message}</p>}
-
-      <UserList />
     </div>
   );
 }

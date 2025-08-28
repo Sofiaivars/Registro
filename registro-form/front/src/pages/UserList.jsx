@@ -2,36 +2,68 @@ import { useState, useEffect } from "react";
 
 export default function UserList() {
   const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [editUserId, setEditUserId] = useState(null);
-  const [editUsername, setEditUsername] = useState(""); // Nuevo username
-  const [editEmail, setEditEmail] = useState(""); // Nuevo email
+  const [editUsername, setEditUsername] = useState("");
+  const [editEmail, setEditEmail] = useState("");
 
-  const fetchUsers = async () => {
-    try {
-      const res = await fetch("http://127.0.0.1:5000/users");
-      const data = await res.json();
-      setUsers(data);
-    } catch (err) {
-      console.error("Error al traer usuarios:", err);
-    }
-  };
   useEffect(() => {
+    const fetchUsers = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setError("No hay token de sesión. Por favor, inicia sesión.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await fetch("/users", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        });
+        if (!res.ok) {
+          const data = await res.json();
+
+          throw new Error(data.message || "Error al traer usuarios");
+        }
+        setUsers(Array.isArray(data) ? data : []);
+      } catch (err) {
+        console.error("Error al traer usuarios:", err);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchUsers();
   }, []);
 
   const handleEdit = (user) => {
     setEditUserId(user.id);
-    setEditUserName(user.username);
+    setEditUsername(user.username);
     setEditEmail(user.email);
   };
-  //   Ahora guardo cambios:
+
   const handleSave = async (id) => {
+    const token = localStorage.getItem("token");
     try {
-      await fetch(`http://127.0.0.1:5000/users/${id}`, {
+      const res = await fetch(`http://127.0.0.1:5000/users/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ username: editUsername, email: editEmail }),
       });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.message || "Error al actualizar usuario");
+      }
+
       setUsers(
         users.map((u) =>
           u.id === id ? { ...u, username: editUsername, email: editEmail } : u
@@ -39,18 +71,33 @@ export default function UserList() {
       );
       setEditUserId(null);
     } catch (err) {
-      console.error("Error al actualizar usuario:", err);
+      console.error(err);
+      setError(err.message);
     }
   };
 
   const handleDelete = async (id) => {
+    const token = localStorage.getItem("token");
     try {
-      await fetch(`http://127.0.0.1:5000/users/${id}`, { method: "DELETE" });
-      setUsers(users.filter((u) => u.id !== id)); //aca actualiza la lista local
+      const res = await fetch(`http://127.0.0.1:5000/users/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.message || "Error al eliminar usuario");
+      }
+
+      setUsers(users.filter((u) => u.id !== id));
     } catch (err) {
-      console.error("Error al eliminar usuario:", err);
+      console.error(err);
+      setError(err.message);
     }
   };
+
+  if (loading) return <p className="text-white">Cargando usuarios...</p>;
+  if (error) return <p className="text-red-500">{error}</p>;
 
   return (
     <div className="p-8">
@@ -80,9 +127,6 @@ export default function UserList() {
               </div>
             ) : (
               <div className="flex gap-2 items-center">
-                <span>
-                  {user.username} - {user.email}
-                </span>
                 <button
                   onClick={() => handleEdit(user)}
                   className="bg-yellow-500 px-2 py-1 rounded hover:bg-yellow-300"
